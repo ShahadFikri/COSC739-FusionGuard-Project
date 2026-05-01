@@ -4,7 +4,7 @@
         "attack": "hsja",
         "mode": "targeted",
         "architecture": "lenet5",
-        "dataset_path": "/home/lsf/BlackBox/ccs_23_oars_stateful_attacks/data/mnist/train",
+        "dataset_path": "../data/mnist/train",
         "anomaly_rate": 0.01,
         "init_num": 1000
     },
@@ -40,6 +40,6 @@
       "step_size": 25,
       "num_processes": 5,
       "salt": true,
-      "model_path": "/home/lsf/BlackBox/QPA/graph_model_mnist.pt" 
+      "model_path": "graph_model_mnist.pt"
     }
 }

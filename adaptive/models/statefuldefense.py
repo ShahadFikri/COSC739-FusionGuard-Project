@@ -341,30 +341,35 @@ class PIHA(StateModule):
 
 class NoOpState(StateModule):
     def __init__(self, arguments, attack, targeted):
-        # self.attack_method = attack
-        # self.targeted = 'targeted' if targeted else 'untargeted'
-        # img_num = [int(i) for i in os.listdir('/home/lsf/BlackBox/ccs_23_oars_stateful_attacks/data/celebahq/attack_query/{}/{}'.format(self.attack_method, self.targeted))]
-        # self.img_id = max(img_num) if len(img_num) != 0 else 0
-        # print(self.img_id)
-        # img_dir = '/home/lsf/BlackBox/ccs_23_oars_stateful_attacks/data/celebahq/attack_query/{}/{}/{}'\
-        #     .format(self.attack_method, self.targeted, self.img_id)
-        # if not os.path.exists(img_dir):
-        #     os.makedirs(img_dir)
-        pass
+        self.attack_method = attack
+        self.targeted = 'targeted' if targeted else 'untargeted'
+        self.dataset = arguments.get('dataset', 'mnist')
+        data_root = os.environ.get(
+            'DATA_ROOT',
+            os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'data'))
+        self.attack_base = os.path.join(
+            data_root, self.dataset, 'attack_query', self.attack_method, self.targeted)
+        os.makedirs(self.attack_base, exist_ok=True)
+        existing = [int(i) for i in os.listdir(self.attack_base) if i.isdigit()]
+        self.img_id = max(existing) + 1 if existing else 0
+        self.img_dir = os.path.join(self.attack_base, str(self.img_id))
+        os.makedirs(self.img_dir, exist_ok=True)
+        self.query_idx = 0
 
     def getDigest(self, img):
         return img
 
     def resetCache(self):
-        # self.img_id += 1
-        # img_dir = '/home/lsf/BlackBox/ccs_23_oars_stateful_attacks/data/celebahq/attack_query/{}/{}/{}'\
-        #     .format(self.attack_method, self.targeted, self.img_id)
-        # if not os.path.exists(img_dir):
-        #     os.makedirs(img_dir)
-        pass
+        self.img_id += 1
+        self.img_dir = os.path.join(self.attack_base, str(self.img_id))
+        os.makedirs(self.img_dir, exist_ok=True)
+        self.query_idx = 0
 
     def add(self, img, prediction):
-        pass
+        T = torchvision.transforms.ToPILImage()
+        sample = T(img.cpu().clone())
+        sample.save(os.path.join(self.img_dir, f'{self.query_idx}.png'))
+        self.query_idx += 1
 
     def resultsTopk(self, img, k):
         return []
@@ -952,6 +957,7 @@ def init_stateful_classifier(config, attack, targeted):
     elif config["state"]["type"] == "iot_sqa":
         state_module = IOTSQA(config["state"])
     elif config["state"]["type"] == "no_op":
+        config["state"]["dataset"] = config.get("dataset", "mnist")
         state_module = NoOpState(config["state"], attack, targeted)
     elif config["state"]["type"] == "toolname":
         state_module = ToolName(config["state"])

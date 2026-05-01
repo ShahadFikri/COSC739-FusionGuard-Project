@@ -1,0 +1,466 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{url}
+\usepackage{hyperref}
+\usepackage{listings}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{placeins}
+
+\lstset{
+    basicstyle=\small\ttfamily,
+    breaklines=true,
+    frame=single,
+    xleftmargin=0.5em,
+    xrightmargin=0.5em
+}
+
+\hypersetup{colorlinks=true, linkcolor=blue, citecolor=blue, urlcolor=blue}
+
+\begin{document}
+
+\title{FusionGuard: Unified Vision-Language Adversarial
+Detection via Cross-Modal Query Provenance
+Fusion\\
+{\large Week 10 Milestone:  Reproduction Progress and Discrepancy Analysis}}
+
+\author{
+\IEEEauthorblockN{Shahad Albastaki \quad Rawdha Alhammadi}
+\IEEEauthorblockA{Department of Computer Science, Khalifa University\\
+\{100049660, 100045756\}}
+}
+
+\maketitle
+
+% ============================================================
+\section{Reproduction Methodology}
+\label{sec:methodology}
+% ============================================================
+
+\subsection{Target Paper and Scope}
+
+We reproduce the MNIST results from Table~3 of Query Provenance
+Analysis (QPA)~\cite{qpa2025}, published at IEEE S\&P 2025. QPA is a
+stateful defense against query-based black-box attacks
+\cite{brendel2018,ilyas2018,chen2020}. It models the query stream as a
+provenance graph, where each incoming query is linked to similar
+previous queries. The Provenance Anomaly Score (PAS), defined as the sum
+of edge weights in a connected component, is used together with the
+Grubbs test~\cite{grubbs} to identify anomalous behavior. A pre-trained
+Graph Convolutional Network (GCN) then performs final binary
+classification (SAFE/ATTACK) on flagged subgraphs to reduce false
+positives. The full QPA pipeline therefore consists of two stages: (1) a statistical detection stage that constructs a query provenance graph, computes the Provenance Anomaly Score (PAS), and applies the Grubbs test to flag suspicious query clusters, and (2) a GCN-based classification stage that further filters these flagged subgraphs to reduce false positives. In this work, Environment~1 evaluates the complete two-stage pipeline, while Environment~2 uses only the first stage (PAS + Grubbs test) due to the inability to load the pretrained GCN.
+
+Our reproduction focuses on four metrics across six non-adaptive attacks:
+coverage (recall), precision, false positive rate (FPR), and
+time-to-detect (TTD). For MNIST, the paper reports strong per-attack QPA
+results in Table~3; in this Week~10 milestone, we compare directly
+against those per-attack values.
+
+\subsection{Two-Environment Reproduction Strategy}
+
+To distribute the experimental workload, we evaluated QPA across two environments, each covering a subset of the attacks.
+
+\textbf{Environment~1 (Square, NES, HSJA):} The original codebase
+was executed on Windows~11 using the authors' conda environment. The
+pre-trained GCN checkpoint loaded successfully, allowing evaluation of
+the full pipeline.
+
+\textbf{Environment~2 (Boundary, QEBA, SurFree):} The codebase was run on
+Google Colab (Python~3.12, PyG~2.7.0). The GCN checkpoint could not be
+loaded due to version incompatibility
+(see Section~\ref{sec:gcn_issue}). In addition, several scripts relied on
+hardcoded paths. Boundary, QEBA, and SurFree were therefore
+reimplemented in PyTorch, and detection was performed using only the
+Grubbs stage.
+
+Environment~1 corresponds to a full-pipeline reproduction, while
+Environment~2 is a constrained partial reproduction. For Environment~2,
+evaluation used an anomaly rate of 0.05, which is higher than the 0.01
+setting used in the original paper. Table~\ref{tab:envs} summarizes the two environments used in our reproduction.
+
+\begin{table}[!t]
+\caption{Environment Specifications}
+\label{tab:envs}
+\centering
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{lll}
+\toprule
+\textbf{Parameter} & \textbf{Env.\ 1} & \textbf{Env.\ 2} \\
+\midrule
+Attacks covered    & Square, NES, HSJA & Boundary, QEBA, SurFree \\
+OS                 & Windows 11             & Ubuntu 24.04 (Colab) \\
+Python             & 3.10.9                 & 3.12.12 \\
+PyTorch            & 2.0.1+cu117            & 2.10.0+cu128 \\
+PyG                & 2.4.0                  & 2.7.0 \\
+CUDA               & cu117                  & cu128 (CUDA 12.8) \\
+Hardware           & CPU                    & Tesla T4 GPU \\
+OpenCV             & ---                    & 4.13.0 \\
+GCN deployed       & Yes                    & No \\
+Instances/attack   & 10                     & 5 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{GCN Version Incompatibility}
+\label{sec:gcn_issue}
+
+Loading \texttt{graph\_model\_mnist.pt} in Environment~2 produced:
+
+\begin{lstlisting}
+ModuleNotFoundError: No module named
+'torch_geometric.nn.conv.utils.inspector'
+\end{lstlisting}
+
+This dependency is not available in the newer PyG version, so the
+checkpoint could not be loaded. Retraining the GCN reached only 55\%
+accuracy and was not reliable enough to use. As a result, Environment~2
+relies only on the Grubbs stage.
+
+\subsection{Victim Model}
+
+\textbf{Environment~1:} Used the provided pre-trained LeNet-5 model,
+achieving 99.36\% test accuracy.
+
+\textbf{Environment~2:} Trained LeNet-5 from scratch using the same
+architecture (two convolutional layers with Tanh activations and average
+pooling, followed by three fully connected layers). The model reached 98.82\% test accuracy. The full training configuration is shown in Table~\ref{tab:lenet}. All training images were exported as PNGs and used as the benign query pool. Note that the LeNet-5 model serves as the victim model under attack, while the GCN is a separate component used for graph-based detection in QPA.
+
+\begin{table}[!t]
+\caption{LeNet-5 Training Configuration (Environment~2)}
+\label{tab:lenet}
+\centering
+\renewcommand{\arraystretch}{1.1}
+\begin{tabular}{ll}
+\toprule
+\textbf{Parameter} & \textbf{Value} \\
+\midrule
+Dataset      & MNIST (60k train / 10k test) \\
+Optimizer    & Adam, lr = 0.001 \\
+LR scheduler & StepLR, step = 5, $\gamma$ = 0.5 \\
+Epochs       & 15 \\
+Batch size   & 256 \\
+Loss         & CrossEntropyLoss \\
+\midrule
+Final test accuracy & 98.82\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Attack Generation and Detection Setup}
+
+\textbf{Environment~1:} Square, NES, and HSJA were generated using
+the original pipeline with a \texttt{NoOpState} module that records all
+queries. Ten instances per attack were used for evaluation.
+
+\textbf{Environment~2:} Boundary, QEBA, and SurFree were reimplemented in
+PyTorch using the parameter settings listed in Table~\ref{tab:attacks}.
+Each instance was limited to 300 queries due to Colab constraints, and
+five instances per attack were evaluated.
+
+\begin{table}[!t]
+\caption{Attack Parameters (Environment~2)}
+\label{tab:attacks}
+\centering
+\renewcommand{\arraystretch}{1.1}
+\begin{tabular}{lll}
+\toprule
+\textbf{Attack}  & \textbf{Type}    & \textbf{Key Parameters} \\
+\midrule
+Boundary & Decision-based & spherical\_step = 0.01, source\_step = 0.01 \\
+QEBA     & Decision-based & $\sigma$ = 0.02, lr = 0.01, $n_\text{est}$ = 50 \\
+SurFree  & Decision-based & $\theta_\text{max}$ = 0.1, decay = $1/\sqrt{t}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Both environments follow a similar detection process. In Environment~1, the hash cache is initialized using 1{,}000 benign queries as specified in the original implementation (config parameter \texttt{init\_num=1000}). In Environment~2, the hash cache is initialized using the first 100 benign queries from the stream. The similarity threshold $T$ is computed as the 90th percentile of pairwise similarity scores over the bootstrap set. Queries exceeding this threshold are linked to form a provenance graph, PAS is computed per component, and the Grubbs test ($\alpha=0.01$) is applied for anomaly detection. The GCN stage is used only in Environment~1.
+
+\subsection{PIHA Hash Limitation on Grayscale Input}
+\label{sec:piha_bug}
+
+The PIHA feature extractor converts images to HSV and uses the Hue
+channel as a fingerprint. For grayscale images, Hue collapses to zero,
+causing all images to hash identically and producing dense graphs that
+prevent meaningful anomaly detection.
+
+The QPA implementation avoids this by using BlackLight for MNIST
+\cite{qpa2025}. In Environment~2, instead of switching to BlackLight, we modified the PIHA
+extractor to operate on grayscale intensity (\texttt{cv2.COLOR\_RGB2GRAY}),
+which allowed us to retain a similar feature extraction pipeline while
+restoring separable similarity behavior.
+After the fix, attack query similarities ranged from 31 to 64
+(mean 62.6), while benign query similarities ranged from 20 to 46
+(mean 30.0). This separation is what enables the Grubbs test to
+distinguish attack subgraphs from background traffic in Environment~2.
+
+\subsection{Codebase Issues}
+
+The released codebase did not run out-of-the-box and required several
+fixes, including missing modules, incomplete source files, hardcoded
+paths, missing query-logging logic, and dataset loading inconsistencies.
+These issues highlight reproducibility limitations in the public artifact.
+
+% ============================================================
+\section{Reproduction Results}
+\label{sec:results}
+% ============================================================
+
+\subsection{Environment~1: Square, NES, HSJA (Full Pipeline)}
+
+\begin{table}[!t]
+\caption{QPA Results --- Environment~1 (Full Pipeline, 10 instances each)}
+\label{tab:env1_results}
+\centering
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{llcccc}
+\toprule
+\textbf{Attack} & & \textbf{Cov.} & \textbf{Prec.} & \textbf{FPR (\%)} &
+\textbf{TTD} \\
+\midrule
+\multirow{2}{*}{Square}
+  & Paper & 1.000  & 1.000  & 0.00\% & 18.5 \\
+  & Ours  & \textbf{1.000} & \textbf{1.000} & \textbf{0.00\%} & \textbf{17.9} \\
+\midrule
+\multirow{2}{*}{NES}
+  & Paper & 0.950  & 1.000  & 0.00\% & 20.3 \\
+  & Ours  & \textbf{0.980} & \textbf{1.000} & \textbf{0.00\%} & \textbf{20.0} \\
+\midrule
+\multirow{2}{*}{HSJA}
+  & Paper & 0.970  & 1.000  & 0.00\% & 21.2 \\
+  & Ours  & \textbf{0.964} & \textbf{1.000} & \textbf{0.00\%} & \textbf{20.2} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The results closely match the reported full-pipeline behavior across the
+three attacks. QPA achieved zero false positives and perfect precision
+in all 30 evaluation instances, with stable TTD across attacks.
+
+\subsection{Environment~2: Boundary, QEBA, SurFree (Grubbs-only)}
+
+Boundary, QEBA, and SurFree were reimplemented in PyTorch due to
+incompatibility with the released codebase (Section~\ref{sec:gcn_issue}).
+Detection was performed using only the Grubbs stage, as the GCN
+checkpoint could not be loaded. Each attack was evaluated on five
+instances with a query budget capped at 300 per instance due to Colab
+constraints. The anomaly rate was set to 0.05, higher than the 0.01
+used in the original paper. The per-instance results for Boundary, QEBA, and SurFree are shown in Tables~\ref{tab:boundary}--\ref{tab:surfree}.
+
+\begin{table}[!t]
+\caption{Per-instance Results --- Boundary (Environment~2)}
+\label{tab:boundary}
+\centering
+\renewcommand{\arraystretch}{1.1}
+\begin{tabular}{lrrr}
+\toprule
+\textbf{Instance} & \textbf{Coverage} & \textbf{Precision} & \textbf{FPR (\%)} \\
+\midrule
+inst 0  & 0.967 & 0.373 & 8.54\% \\
+inst 4  & 0.977 & 0.161 & 26.79\% \\
+inst 7  & 0.973 & 0.197 & 20.84\% \\
+inst 18 & 0.973 & 0.261 & 14.53\% \\
+inst 19 & 0.987 & 0.158 & 27.58\% \\
+\midrule
+\textbf{Mean} & \textbf{0.975} & \textbf{0.230} & \textbf{19.66\%} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[!t]
+\caption{Per-instance Results --- QEBA (Environment~2)}
+\label{tab:qeba}
+\centering
+\renewcommand{\arraystretch}{1.1}
+\begin{tabular}{lrrr}
+\toprule
+\textbf{Instance} & \textbf{Coverage} & \textbf{Precision} & \textbf{FPR (\%)} \\
+\midrule
+inst 2  & 0.973 & 0.341 & 9.89\% \\
+inst 13 & 0.947 & 0.196 & 20.40\% \\
+inst 15 & 0.933 & 0.375 & 8.19\% \\
+inst 16 & 0.967 & 0.193 & 21.23\% \\
+inst 19 & 0.927 & 0.414 & 6.89\% \\
+\midrule
+\textbf{Mean} & \textbf{0.949} & \textbf{0.304} & \textbf{13.32\%} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[!t]
+\caption{Per-instance Results --- SurFree (Environment~2)}
+\label{tab:surfree}
+\centering
+\renewcommand{\arraystretch}{1.1}
+\begin{tabular}{lrrr}
+\toprule
+\textbf{Instance} & \textbf{Coverage} & \textbf{Precision} & \textbf{FPR (\%)} \\
+\midrule
+inst 7  & 0.457 & 0.260 & 6.82\% \\
+inst 11 & 0.930 & 0.187 & 21.26\% \\
+inst 13 & 0.940 & 0.360 & 8.79\% \\
+inst 14 & 0.940 & 0.196 & 20.30\% \\
+inst 17 & 0.777 & 0.190 & 17.44\% \\
+\midrule
+\textbf{Mean} & \textbf{0.809} & \textbf{0.239} & \textbf{14.92\%} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Coverage remains relatively high for Boundary and QEBA, while SurFree
+is more sensitive to the reduced query budget. Precision is
+significantly lower and FPR is higher across all three attacks compared
+to the full QPA pipeline, due to the absence of the GCN classification
+stage. The per-instance variance visible in Tables~\ref{tab:boundary}--\ref{tab:surfree}, for example,
+SurFree inst~7 at 45.7\% coverage vs.\ inst~13 at 94.0\% reflects
+the instability introduced by evaluating only five instances compared to
+the larger evaluation size used in the paper.
+
+\subsection{Summary Against Paper}
+
+For the three attacks reproduced under the full QPA pipeline in
+Environment~1, the results in Table~\ref{tab:env1_results} closely match Table~3 of the paper. Square
+matched the reported coverage, precision, and FPR exactly, with slightly
+lower TTD (17.9 vs.\ 18.5). NES achieved slightly higher coverage
+(0.980 vs.\ 0.950) with identical precision and FPR, and similar TTD
+(20.0 vs.\ 20.3). HSJA was also close to the paper, with coverage 0.964
+vs.\ 0.970, identical precision and FPR, and slightly lower TTD
+(20.2 vs.\ 21.2).
+
+For Boundary, QEBA, and SurFree in Environment~2, the results are not
+directly comparable to Table~3 because evaluation was performed using
+only the Grubbs stage rather than the full QPA pipeline. Even so,
+coverage remained relatively close for Boundary and QEBA, while precision
+and FPR degraded substantially due to the missing GCN classifier and the
+higher anomaly rate.
+
+% ============================================================
+\section{Discrepancy Analysis}
+\label{sec:discrepancy}
+% ============================================================
+
+\subsection{Environment~1}
+
+Square, NES, and HSJA reproduce closely to the paper across all
+metrics. Minor TTD differences are within expected variation for 10
+instances. Overall, the full-pipeline reproduction is strong.
+
+\subsection{Environment~2 Coverage}
+
+Coverage remains close to the paper for Boundary (97.5\%) and QEBA
+(94.9\%). SurFree is lower at 80.9\%, likely due to the 300-query cap.
+Since SurFree follows smoother search trajectories, shorter runs may not
+generate sufficient graph density for Grubbs detection.
+
+\subsection{Environment~2 Precision and FPR}
+\label{sec:discrepancy_gcn}
+
+The drop in precision and increase in FPR are mainly due to the absence
+of the GCN classifier. In the full QPA pipeline, the Grubbs test only
+flags candidate subgraphs, while the GCN filters false positives. Without
+this second stage, all flagged components are treated as attacks, leading
+to higher false alarm rates.
+
+This behavior is consistent with the expected role of the GCN classifier, which filters false positives after the Grubbs stage. Our values are further degraded due
+to the higher anomaly rate (0.05 vs.\ 0.01) and the smaller query budget.
+Environment~2 should therefore be interpreted as a partial reproduction
+of the Grubbs stage rather than a full reproduction of Table~3.
+
+\subsection{Instance Count and Reimplementation}
+
+The paper reports results averaged over multiple instances per attack, while our runs
+use 10 instances in Environment~1 and 5 in Environment~2. This makes the
+Environment~2 results less stable, particularly for precision and FPR.
+
+Boundary, QEBA, and SurFree were reimplemented in Environment~2 using the
+reported parameter settings. While the resulting query counts are
+reasonable, differences in initialization and stopping criteria may still
+affect graph density and detection behavior.
+
+\subsection{Additional Observation: BlackLight FPR on MNIST}
+\label{sec:bl_fpr}
+
+We also observed an unexpected discrepancy in the BlackLight baseline on MNIST.
+We measured FPRs of 31.8\% (Square), 81.1\% (NES), and 32.3\%
+(HSJA), whereas the paper reports 0.00\%. Because BlackLight was not the main focus of our Week~10 reproduction, we treat this as a secondary observation rather than a definitive reproduction result.
+
+One possible explanation is BlackLight's preprocessing:
+
+\begin{equation}
+\hat{x}_i = \text{round}\!\left(\frac{(x_i \cdot 255 + s_i)\bmod 255}
+{\textit{round}}\right) \times \textit{round}
+\end{equation}
+
+where $s_i$ is a per-pixel salt and $\textit{round} = 50$. For both black
+($x_i = 0$) and white ($x_i = 1$) pixels, the modulo operation maps
+values to the same salt-dependent range before quantization. As MNIST
+images are nearly binary, many pixels across different images become
+indistinguishable, leading to inflated similarity and higher false
+positives.
+
+We therefore do not attribute the discrepancy solely to implementation
+error. A controlled study would be required to determine whether the
+paper's reported values depend on seed selection or evaluation settings.
+
+% ============================================================
+\section{Conclusion}
+\label{sec:conclusion}
+% ============================================================
+
+This Week~10 milestone achieved a strong full-pipeline reproduction of
+QPA for three MNIST attacks: Square, NES, and HSJA. For the
+remaining attacks (Boundary, QEBA, and SurFree), we obtained a
+constrained partial reproduction of the graph-statistics stage due to
+environment and compute limitations.
+
+Overall, the results support the paper's main claim for the three
+attacks reproduced under the full two-stage pipeline. At the same time,
+the reproduction highlights practical challenges in the released
+artifact, including dependency sensitivity, checkpoint compatibility,
+and missing components.
+
+These findings suggest that while QPA is effective, reproducibility
+depends heavily on environment consistency and access to the original
+model setup. Due to environment incompatibility with the released GCN checkpoint, full-pipeline reproduction for Boundary, QEBA, and SurFree is planned as future work using the validated Environment~1 setup.
+
+% ============================================================
+\begin{thebibliography}{00}
+
+\bibitem{qpa2025}
+S.~Li, Z.~Zhang, H.~Jia, Y.~Guo, X.~Chen, and D.~Li,
+``Query Provenance Analysis: Efficient and Robust Defense against
+Query-based Black-box Attacks,''
+in \textit{Proceedings of the 2025 IEEE Symposium on Security and
+Privacy (SP)}, 2025.
+
+\bibitem{brendel2018}
+W.~Brendel, J.~Rauber, and M.~Bethge,
+``Decision-Based Adversarial Attacks: Reliable Attacks Against
+Black-Box Machine Learning Models,''
+in \textit{International Conference on Learning Representations
+(ICLR)}, 2018.
+
+\bibitem{ilyas2018}
+A.~Ilyas, L.~Engstrom, A.~Athalye, and J.~Lin,
+``Black-box Adversarial Attacks with Limited Queries and Information,''
+in \textit{International Conference on Machine Learning (ICML)}, 2018.
+
+\bibitem{chen2020}
+J.~Chen, M.~Jordan, and M.~Wainwright,
+``HopSkipJumpAttack: A Query-Efficient Decision-Based Attack,''
+in \textit{IEEE Symposium on Security and Privacy (SP)}, 2020.
+
+\bibitem{grubbs}
+``Grubbs's test,'' 2022. [Online]. Available: https://en.wikipedia.org/wiki/Grubbs%27s_test
+
+\end{thebibliography}
+
+\end{document}

@@ -1,1 +1,53 @@
+# OS files
 .DS_Store
+Thumbs.db
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+*.egg-info/
+.pytest_cache/
+.ipynb_checkpoints/
+
+# Virtual environments
+venv/
+env/
+.venv/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# LaTeX build artifacts
+*.aux
+*.log
+*.out
+*.toc
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+*.bbl
+*.blg
+*.lof
+*.lot
+
+# Project-specific: large data and pretrained models
+# (Datasets are publicly available; download instructions in README)
+llm/benign_dataset/
+llm/attack_prompt/
+adaptive/models/pretrained/
+data/
+MNIST/
+
+# Logs and temporary outputs
+*.log
+fusion/jmpr_run*.log
+
+# Stored attack query sequences (large, regenerable)
+adaptive/configs/**/logs/
+non-adaptive/configs/**/logs/

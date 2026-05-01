@@ -4,7 +4,7 @@
         "attack": "nesscore",
         "mode": "targeted",
         "architecture": "resnet152",
-        "dataset_path": "/home/lsf/BlackBox/data/ImageNet",
+        "dataset_path": "../../../data/ImageNet",
         "anomaly_rate": 0.01,
         "init_num": 100
     },
@@ -42,6 +42,6 @@
         224
       ],
       "block_size": 7,
-      "model_path": "/home/lsf/BlackBox/QPA/graph_model_imagenet.pt" 
+      "model_path": "../../../graph_model_imagenet.pt" 
     }
 }

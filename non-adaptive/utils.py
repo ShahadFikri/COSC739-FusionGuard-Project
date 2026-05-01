@@ -1,7 +1,6 @@
 from __future__ import absolute_import
 from __future__ import division
 from __future__ import print_function
-import config
 import logging
 import torch
 import numpy as np
@@ -92,7 +91,7 @@ def get_imagenet_list(index, transform, imagenet_path=None, mode = None):
 
 def get_cifar10_list(index, transform, cifar10_path=None):
     image_paths = [os.path.join(cifar10_path, i) for i in os.listdir(cifar10_path)]
-    image_paths = sorted(image_paths, key=lambda x: int(x.split('/')[-1].split('.')[0]))
+    image_paths = sorted(image_paths, key=lambda x: int(os.path.splitext(os.path.basename(x))[0]))
         # assert len(image_paths) == 50000
 
     def get(index):
@@ -106,7 +105,7 @@ def get_cifar10_list(index, transform, cifar10_path=None):
 
 def get_mnist_list(index, transform, mnist_path=None):
     image_paths = [os.path.join(mnist_path, i) for i in os.listdir(mnist_path)]
-    image_paths = sorted(image_paths, key=lambda x: int(x.split('/')[-1].split('.')[0]))
+    image_paths = sorted(image_paths, key=lambda x: int(os.path.splitext(os.path.basename(x))[0]))
     def get(index):
         all_x = []
         for i in index:
@@ -118,7 +117,7 @@ def get_mnist_list(index, transform, mnist_path=None):
 
 def get_celebahq_list(index, transform, celebahq_path=None):
     image_paths = [os.path.join(celebahq_path, i) for i in os.listdir(celebahq_path)]
-    image_paths = sorted(image_paths, key=lambda x: int(x.split('/')[-1].split('.')[0]))
+    image_paths = sorted(image_paths, key=lambda x: int(os.path.splitext(os.path.basename(x))[0]))
     def get(index):
         all_x = []
         for i in index:

@@ -1,3 +1,4 @@
+import os
 import torch
 import torchvision
 from torchvision import transforms
@@ -10,7 +11,10 @@ import matplotlib.pyplot as plt
 
 class StatefulDefenseDataset(torch.utils.data.Dataset):
     def __init__(self, name=None, transform=None, size=None, start_idx=0):
-        json_path = '/home/lsf/BlackBox/ccs_23_oars_stateful_attacks/data/{}/{}.json'.format(name, name)
+        data_root = os.environ.get(
+            'DATA_ROOT',
+            os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'data'))
+        json_path = os.path.join(data_root, name, '{}.json'.format(name))
         images_json = list(json.load(open(json_path)).items())
         self.transform = transform
         self.name = name
@@ -19,17 +23,16 @@ class StatefulDefenseDataset(torch.utils.data.Dataset):
             images_json = images_json[start_idx:start_idx + size]
         self.data = []
         for img, label in tqdm(images_json, desc="Loading images"):
-            print(name, img, label)
-            img_path = '/home/lsf/BlackBox/ccs_23_oars_stateful_attacks/data/{}/{}'.format(name, img)
+            img_path = os.path.join(data_root, name, img)
             self.data.append((img_path, torch.tensor(label)))
 
         # Targeted attack images, i.e., one image per class
         try:
             self.targeted_dict = json.load(
-                open('/home/lsf/BlackBox/ccs_23_oars_stateful_attacks/data/{}/{}_targeted.json'.format(name, name)))
+                open(os.path.join(data_root, name, '{}_targeted.json'.format(name))))
             self.targeted_dict = {int(k): v for k, v in self.targeted_dict.items()}
             for k, v in self.targeted_dict.items():
-                img_path = '/home/lsf/BlackBox/ccs_23_oars_stateful_attacks/data/{}/{}'.format(name, v[0])
+                img_path = os.path.join(data_root, name, v[0])
                 if name == 'imagenet':
                     self.targeted_dict[k] = transform(Image.open(img_path).convert("RGB"))
                 else:

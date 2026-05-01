@@ -43,14 +43,24 @@ def main(args):
     dataset = eval_config["dataset"]
 
 
-    dataset_path = eval_config["dataset_path"]
-    adv_query_path = "/home/lsf/BlackBox/ccs_23_oars_stateful_attacks/data/{}/attack_query/{}/{}/".format(dataset, attack_type, attack_mode)
+    dataset_path = eval_config.get("dataset_path")
+    # adv_query_path can be provided in the config; otherwise use DATA_ROOT or repo-relative default
+    adv_query_path = eval_config.get(
+        "adv_query_path",
+        os.path.join(
+            os.environ.get(
+                'DATA_ROOT',
+                os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'data')),
+            dataset, 'attack_query', attack_type, attack_mode)
+    )
     selected_instance = random.sample(os.listdir(adv_query_path), num_instance)
     anomaly_rate = eval_config["anomaly_rate"]
 
     if not args.disable_logging:
-        log_dir = os.path.join("/".join(args.config.split("/")[:-1]), 'logs/')
-        filename=os.path.join(log_dir, f'log_{args.instance}.json')
+        config_dir = os.path.dirname(os.path.abspath(args.config))
+        log_dir = os.path.join(config_dir, 'logs')
+        os.makedirs(log_dir, exist_ok=True)
+        filename = os.path.join(log_dir, f'log_{args.instance}.json')
         log = open(filename, 'a')
         # latency_name = os.path.join(log_dir, f'latency_{dataset}_woopt.json')
         # latency_log = open(latency_name, 'a')
@@ -86,10 +96,13 @@ def main(args):
     for num in selected_instance:
         print(num)
         query_path = os.path.join(adv_query_path, num)
-        adv_query_filepath_list = sorted([os.path.join(query_path, f) for f in os.listdir(query_path) if f.endswith('.png')], key = lambda x: int(x.split('/')[-1].split('.')[0]))
+        adv_query_filepath_list = sorted([os.path.join(query_path, f) for f in os.listdir(query_path) if f.endswith('.png')], key = lambda x: int(os.path.splitext(os.path.basename(x))[0]))
         if len(adv_query_filepath_list) / anomaly_rate > args.max_queries:
             adv_query_filepath_list = adv_query_filepath_list[:int(args.max_queries * anomaly_rate)]
-        adv_query = [utils.load_image(f, transform) for f in adv_query_filepath_list]
+        if dataset == 'mnist':
+            adv_query = [utils.load_image_BL(f, transform) for f in adv_query_filepath_list]
+        else:
+            adv_query = [utils.load_image(f, transform) for f in adv_query_filepath_list]
         total_query_num = math.ceil(len(adv_query) / anomaly_rate)
         normal_num = total_query_num - len(adv_query)
         print(normal_num, len(adv_query), total_query_num)

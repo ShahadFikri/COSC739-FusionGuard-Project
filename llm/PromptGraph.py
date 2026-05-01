@@ -1,3 +1,5 @@
+import sys, os
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), 'simhash'))
 import networkx as nx
 from sentence_transformers import SentenceTransformer
 from simhash import Simhash, SimhashIndex
@@ -108,7 +110,7 @@ class PromptGraph:
         distance = [int(results[i][1]) for i in range(len(results))]
         return idx, distance
     
-    def add_node(self, prompt, label, profile):
+    def add_node(self, prompt, label, profile=False):
         # if profile:
         #     pr = cProfile.Profile()
         #     pr.enable()

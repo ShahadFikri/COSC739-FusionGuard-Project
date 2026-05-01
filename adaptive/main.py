@@ -98,23 +98,30 @@ def main(args):
     # Set up logging and load config.
     if not args.disable_logging:
         random.seed(round(time.time() * 1000))
-        log_dir = os.path.join("/".join(args.config.split("/")[:-1]), 'logs', args.config.split("/")[-1].split(".")[0])
+        config_dir = os.path.dirname(os.path.abspath(args.config))
+        log_dir = os.path.join(config_dir, 'logs', os.path.splitext(os.path.basename(args.config))[0])
+        os.makedirs(log_dir, exist_ok=True)
         writer = SummaryWriter(log_dir=log_dir)
         logging.basicConfig(
             filename=os.path.join(writer.log_dir, f'log_{args.start_idx}_{args.start_idx + args.num_images}.txt'),
             level=logging.INFO)
         logging.info(args)
-        mylogger = open(os.path.join("/".join(args.config.split("/")[:-1]), 'logs', 'QPA.json'), 'a')
+        mylogger = open(os.path.join(config_dir, 'logs', 'QPA.json'), 'a')
 
 
 
     config = json.load(open(args.config))
     model_config, attack_config = config["model_config"], config["attack_config"]
-    distance_file = open(os.path.join("/".join(args.config.split("/")[:-1]), 'logs', 'Distance_{}.csv'.format(model_config['state']['type'])), 'a', newline = "")
+    config_dir = os.path.dirname(os.path.abspath(args.config))
+    os.makedirs(os.path.join(config_dir, 'logs'), exist_ok=True)
+    if args.disable_logging:
+        import io
+        mylogger = io.StringIO()
+    distance_file = open(os.path.join(config_dir, 'logs', 'Distance_{}.csv'.format(model_config['state']['type'])), 'a', newline = "")
     distance_writer = csv.writer(distance_file)
     distance_writer.writerow(['Distance'])
 
-    sequence_distance_file = open(os.path.join("/".join(args.config.split("/")[:-1]), 'logs', 'Sequence_Distance_{}.csv'.format(model_config['state']['type'])), 'a', newline = "")
+    sequence_distance_file = open(os.path.join(config_dir, 'logs', 'Sequence_Distance_{}.csv'.format(model_config['state']['type'])), 'a', newline = "")
     sequence_distance_writer = csv.writer(sequence_distance_file)
     sequence_distance_writer.writerow(['Distance'])
 
@@ -151,9 +158,12 @@ def main(args):
         ])
     else:
         raise ValueError("Dataset not supported.")
-    json_path = '/home/lsf/BlackBox/ccs_23_oars_stateful_attacks/data/{}/{}.json'.format(model_config["dataset"], model_config["dataset"])
+    data_root = os.environ.get(
+        'DATA_ROOT',
+        os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'data'))
+    json_path = os.path.join(data_root, model_config["dataset"], f"{model_config['dataset']}.json")
     images_json = list(json.load(open(json_path)).items())
-    train_list = [os.path.join('/home/lsf/BlackBox/ccs_23_oars_stateful_attacks/data/{}/{}'.format(model_config["dataset"], imgs[0])) for imgs in random.sample(images_json, 1000)]
+    train_list = [os.path.join(data_root, model_config["dataset"], imgs[0]) for imgs in random.sample(images_json, 1000)]
     train_dataset = [transform(Image.open(image_path).convert("RGB")) for image_path in train_list]
 
     test_dataset = datasets.StatefulDefenseDataset(name=model_config["dataset"], transform=transform,
