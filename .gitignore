@@ -23,7 +23,8 @@ env/
 *.swp
 *.swo
 
-# LaTeX build artifacts
+# LaTeX source and build artifacts (papers/reports kept out of code repo)
+*.tex
 *.aux
 *.log
 *.out
@@ -35,6 +36,7 @@ env/
 *.blg
 *.lof
 *.lot
+*.pdf
 
 # Project-specific: large data and pretrained models
 # (Datasets are publicly available; download instructions in README)

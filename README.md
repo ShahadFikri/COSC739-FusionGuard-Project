@@ -29,7 +29,6 @@ This work builds on the original QPA paper:
 | `fusion/` | 3 | **Novel contribution.** `MultimodalGraph.py` (ImageGraph, TextGraph, MultimodalGraph), `JMPRGCN.py`, and `evaluate_jmpr.py` |
 | `data/` | shared | Pre-generated attack query sequences |
 | `MNIST/` | shared | MNIST dataset |
-| `*.tex` | reports | LaTeX source for our paper and per-phase reports |
 
 ---
 
